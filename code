@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI PNGTuber (Hosted Version)</title>
+<style>
+  body {
+    background: #222;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 20px;
+  }
+  #avatar {
+    width: 300px;
+    height: auto;
+    margin-bottom: 20px;
+  }
+  textarea {
+    width: 80%;
+    height: 80px;
+    font-size: 18px;
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+  }
+  button {
+    margin: 10px 8px;
+    padding: 12px 24px;
+    font-size: 18px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+</style>
+</head>
+<body>
+
+<h1>AI PNGTuber (Hosted Version)</h1>
+
+<img
+  id="avatar"
+  src="https://i.postimg.cc/6qtJrsQW/avatar-closed.png"
+  alt="Avatar"
+/>
+
+<br />
+
+<textarea
+  id="inputText"
+  placeholder="Type something or use the mic..."
+></textarea>
+<br />
+<button id="talkBtn">Talk</button>
+<button id="micBtn">🎙️ Mic</button>
+
+<script>
+// Avatar image URLs
+const AVATAR_CLOSED = "https://i.postimg.cc/6qtJrsQW/avatar-closed.png";
+const AVATAR_OPEN = "https://i.postimg.cc/fyC45H3x/avatar-open.png";
+
+// Gemini API key — inserted here
+const API_KEY = "AIzaSyAbwd8DtR-y_fKWpIPkO7FkVNJaJNBH8WA";
+const API_URL =
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=" +
+  API_KEY;
+
+const avatar = document.getElementById("avatar");
+const inputText = document.getElementById("inputText");
+const talkBtn = document.getElementById("talkBtn");
+const micBtn = document.getElementById("micBtn");
+
+talkBtn.onclick = async () => {
+  let prompt = inputText.value.trim();
+  if (!prompt) return alert("Please type something.");
+
+  avatar.src = AVATAR_OPEN;
+
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const aiText =
+      data.candidates?.[0]?.content?.parts?.[0]?.text ||
+      "Sorry, I didn't get that.";
+
+    speak(aiText);
+  } catch (err) {
+    alert("Error: " + err.message);
+    avatar.src = AVATAR_CLOSED;
+  }
+};
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) {
+    alert("Your browser does not support speech synthesis.");
+    avatar.src = AVATAR_CLOSED;
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.onend = () => {
+    avatar.src = AVATAR_CLOSED;
+  };
+  speechSynthesis.speak(utterance);
+}
+
+let recognition;
+if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.lang = navigator.language || "en-US";
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onresult = (event) => {
+    inputText.value = event.results[0][0].transcript;
+  };
+  recognition.onerror = (event) => {
+    alert("Speech recognition error: " + event.error);
+  };
+} else {
+  micBtn.disabled = true;
+  micBtn.textContent = "Mic N/A";
+}
+
+micBtn.onclick = () => {
+  if (!recognition) return;
+  recognition.start();
+};
+</script>
+
+</body>
+</html>
